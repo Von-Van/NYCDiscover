@@ -72,7 +72,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). API docs are at [http://localhost:8000/docs](http://localhost:8000/docs).
+Open [http://localhost:3000](http://localhost:3000). API docs are at [http://localhost:8000/docs](http://localhost:8000/docs) in fixture mode. Compose publishes PostgreSQL, the API, and the web app on `127.0.0.1` only.
 
 ### Split Development
 
@@ -139,16 +139,20 @@ Live mode fails closed unless all shared infrastructure is configured:
 | `NEXT_PUBLIC_ALLOW_INDEXING` | `false` for bootstrap/Preview; `true` only for live Production |
 | `NEXT_PUBLIC_APP_URL` | Canonical public origin |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Protected Preview and rate-limit bypass for CI smoke tests |
+| `TRUST_VERCEL_IP_HEADER` | Rate-limit on `x-vercel-forwarded-for`. Defaults to on when Vercel's `VERCEL` system variable is present; set `true` explicitly on Vercel if system variables are not exposed. Leave off everywhere else |
+| `API_DOCS_ENABLED` | Serve `/docs` and `/openapi.json`. Defaults to `FIXTURE_MODE`, so live deployments hide them; set `true` locally to run `npm run types:generate` against a live API |
+| `MAX_REQUEST_BYTES` | API request body cap, default 4 MiB to match Vercel's limit |
 
 Never commit provider keys, database URLs, HMAC secrets, Sentry DSNs, or protection bypass values.
 
 ## Data and Privacy
 
 - Live provider calls are serialized across instances using PostgreSQL reservations.
-- Anonymous limits store only an HMAC of Vercel's trusted forwarded IP, never the raw address.
+- Anonymous limits store only an HMAC of the client IP, never the raw address. `x-vercel-forwarded-for` is trusted only on Vercel; self-hosted deployments behind a reverse proxy should run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy address>`.
 - Share links use unguessable 128-bit IDs and expire after seven days.
 - Shared snapshots remove the location label, origin coordinates, regeneration seed, and first-leg origin.
-- Sentry omits request bodies, query values, headers, cookies, user data, credentials, and individual share IDs.
+- Sentry omits request bodies, query values, headers, cookies, user data, credentials, and individual share IDs from errors, breadcrumbs, and performance traces.
+- The web app sends a Content-Security-Policy and related security headers from `apps/web/next.config.ts`. Add any new external script, API, tile, or telemetry host there.
 - Vercel analytics receives no custom location events.
 
 See the in-app `/privacy` page for the visitor-facing version.

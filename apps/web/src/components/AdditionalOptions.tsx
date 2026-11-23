@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { durationLabel } from "@/lib/fieldguide";
 import { nycTime } from "@/lib/nyc-time";
 import type { AdditionalOption, ItineraryPlan } from "@/lib/api-types";
+import { safeExternalUrl } from "@/lib/safe-url";
 
 interface AdditionalOptionsProps {
   plan: ItineraryPlan;
@@ -64,7 +65,7 @@ export function AdditionalOptions({ plan, disabled, pendingOptionId, status, err
                         <details>
                           <summary>What to verify</summary>
                           {option.step.estimate_notes.map((note) => <p key={note}>{note}</p>)}
-                          {option.step.source_url && <a href={option.step.source_url} target="_blank" rel="noreferrer">Open source ↗</a>}
+                          {safeExternalUrl(option.step.source_url) && <a href={safeExternalUrl(option.step.source_url) ?? undefined} target="_blank" rel="noreferrer">Open source ↗</a>}
                         </details>
                         <p className="option-total">Updated plan: {durationLabel(option.total_minutes)} · ${option.total_cost_low}–${option.total_cost_high} · {Math.round(option.confidence * 100)}% confidence</p>
                       </div>

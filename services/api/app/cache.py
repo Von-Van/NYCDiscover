@@ -85,6 +85,10 @@ class PostgresProviderCache:
                 now + timedelta(seconds=ttl_seconds),
                 now + timedelta(seconds=ttl_seconds + stale_seconds),
             )
+            # Rows past their stale window can never be served again. Writes only
+            # happen on cache misses, so pruning here stays cheap and keeps distinct
+            # geocoder queries from accumulating forever.
+            await connection.execute("DELETE FROM provider_cache WHERE stale_until < NOW()")
 
     async def close(self) -> None:
         return None

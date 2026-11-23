@@ -1,8 +1,13 @@
 "use client";
 
-import maplibregl, { type Map as MapLibreMap, type Marker, type Popup } from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import type { ItineraryPlan } from "@/lib/api-types";
+
+// MapLibre 6 cannot locate its worker from inside a bundle. Naming the file here lets
+// Next.js emit it as a same-origin asset (see MapLibre's Turbopack install notes).
+maplibregl.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).toString());
 
 interface ItineraryMapProps {
   plan: ItineraryPlan;

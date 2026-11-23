@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from .body_limit import RequestSizeLimitMiddleware
 from .cache import MemoryProviderCache, PostgresProviderCache
 from .config import settings
 from .database import Database
@@ -105,7 +106,12 @@ app = FastAPI(
     version="0.1.0",
     description="Same-day, constraint-aware NYC itinerary generation.",
     lifespan=lifespan,
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
 )
+# Added first so CORS (added last, outermost) still decorates 413 responses.
+app.add_middleware(RequestSizeLimitMiddleware, max_bytes=settings.max_request_bytes)
 app.add_middleware(ServicePrefixMiddleware, prefix="/api")
 app.add_middleware(
     CORSMiddleware,
@@ -141,6 +147,19 @@ async def health(request: Request) -> HealthResponse | JSONResponse:
     return response
 
 
+def client_ip(request: Request) -> str:
+    """The address rate limits key on, trusting a forwarding header only on Vercel.
+
+    Off Vercel, run uvicorn with --proxy-headers and --forwarded-allow-ips set to the
+    reverse proxy so that request.client reflects the real client.
+    """
+    if settings.trust_vercel_ip_header:
+        forwarded = request.headers.get("x-vercel-forwarded-for", "").split(",", 1)[0].strip()
+        if forwarded:
+            return forwarded
+    return request.client.host if request.client else "unknown"
+
+
 async def enforce_limit(
     request: Request,
     scope: str,
@@ -158,11 +177,7 @@ async def enforce_limit(
         )
     ):
         return
-    forwarded = (
-        request.headers.get("x-vercel-forwarded-for")
-        or (request.client.host if request.client else "unknown")
-    )
-    ip_address = forwarded.split(",", 1)[0].strip()
+    ip_address = client_ip(request)
     secret = settings.request_hash_secret or "fixture-local-rate-limit"
     key = anonymized_client_key(ip_address, secret, scope)
     try:

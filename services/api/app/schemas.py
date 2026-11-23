@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -19,6 +19,8 @@ Mood = Literal[
 ]
 TransportMode = Literal["walk", "bike", "transit"]
 DiscoveryMode = Literal["easy", "new", "surprise"]
+# Candidate ids come back from the client; cap each one as well as the list length.
+CandidateId = Annotated[str, Field(max_length=200)]
 
 
 class PlaceDetailsSchema(BaseModel):
@@ -67,10 +69,10 @@ class GenerateRequest(BaseModel):
     regeneration_seed: int = Field(default=0, ge=0, le=1_000_000)
     centerpiece_id: str | None = Field(default=None, max_length=200)
     discovery_mode: DiscoveryMode = "new"
-    seen_candidate_ids: list[str] = Field(default_factory=list, max_length=200)
-    visited_candidate_ids: list[str] = Field(default_factory=list, max_length=200)
-    excluded_candidate_ids: list[str] = Field(default_factory=list, max_length=200)
-    locked_candidate_ids: list[str] = Field(default_factory=list, max_length=3)
+    seen_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=200)
+    visited_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=200)
+    excluded_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=200)
+    locked_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=3)
 
     @model_validator(mode="after")
     def validate_budget(self) -> GenerateRequest:
@@ -178,9 +180,9 @@ class ItineraryPlanResponse(BaseModel):
     total_minutes: int
     total_cost_low: float
     total_cost_high: float
-    steps: list[TimelineStepResponse]
+    steps: list[TimelineStepResponse] = Field(max_length=10)
     estimate_notes: list[str]
-    additional_options: list[AdditionalOptionResponse] = Field(default_factory=list)
+    additional_options: list[AdditionalOptionResponse] = Field(default_factory=list, max_length=100)
     introduction: str = ""
     why_today: TodayReasonSchema | None = None
     prompt: str | None = None
@@ -200,12 +202,12 @@ class WeatherResponse(BaseModel):
 
 class GenerationResponse(BaseModel):
     weather: WeatherResponse
-    plans: list[ItineraryPlanResponse]
+    plans: list[ItineraryPlanResponse] = Field(max_length=10)
     warnings: list[str]
     generated_at: datetime
     data_mode: Literal["fixture", "live"]
     snapshot_token: str | None = None
-    candidate_context: list[CandidateResponse] | None = None
+    candidate_context: list[CandidateResponse] | None = Field(default=None, max_length=5000)
     swap_token: str | None = None
 
 
@@ -245,13 +247,13 @@ class RemixRequest(BaseModel):
     brief: GenerateRequest
     generation: GenerationResponse
     swap_token: str = Field(min_length=20, max_length=200)
-    plan_id: str
-    locked_candidate_ids: list[str] = Field(default_factory=list, max_length=3)
-    excluded_candidate_ids: list[str] = Field(default_factory=list, max_length=200)
-    seen_candidate_ids: list[str] = Field(default_factory=list, max_length=200)
-    visited_candidate_ids: list[str] = Field(default_factory=list, max_length=200)
+    plan_id: str = Field(min_length=1, max_length=120)
+    locked_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=3)
+    excluded_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=200)
+    seen_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=200)
+    visited_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=200)
     discovery_mode: DiscoveryMode = "new"
-    completed_candidate_ids: list[str] = Field(default_factory=list, max_length=3)
+    completed_candidate_ids: list[CandidateId] = Field(default_factory=list, max_length=3)
     continue_outing: bool = False
     current_coordinates: CoordinatesSchema | None = None
     current_location_label: str | None = Field(default=None, max_length=160)

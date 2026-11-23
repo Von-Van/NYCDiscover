@@ -71,6 +71,9 @@ class ProviderClient:
     ) -> tuple[dict[str, Any] | list[Any], bool]:
         query = urllib.parse.urlencode(params or {})
         full_url = f"{url}?{query}" if query and method == "GET" else url
+        # urllib also opens file:// and ftp:// URLs; providers are only ever http(s).
+        if urllib.parse.urlsplit(full_url).scheme.lower() not in {"http", "https"}:
+            raise ValueError(f"{provider} URL must use http or https")
         cache_material = f"{method}:{full_url}:{body.decode() if body else ''}"
         cache_key = f"{provider}:{hashlib.sha256(cache_material.encode()).hexdigest()}"
         cached = await self.cache.get(cache_key)
@@ -159,7 +162,8 @@ class ProviderHub:
                 ttl_seconds=86400,
                 stale_seconds=604800,
             )
-            hourly_url = point["properties"]["forecastHourly"]
+            # The follow-up URL comes from the response body; never follow it off NWS.
+            hourly_url = _same_origin(point["properties"]["forecastHourly"], self.settings.nws_url)
             hourly, hourly_stale = await self.client.fetch_json(
                 "nws-hourly", hourly_url, ttl_seconds=1800, stale_seconds=21600
             )
@@ -399,6 +403,7 @@ class ProviderHub:
                 boroughs = [boroughs]
             if drop_in:
                 duration = int(raw.get('visitDurationMinutes') or 45)
+            listing_url = next(filter(None, (_http_url(raw.get(key)) for key in ('url', 'link', 'permalink'))), None)
             events.append(
                 Candidate(
                     id=f"nyc-event-{raw.get('id', name)}",
@@ -411,7 +416,7 @@ class ProviderHub:
                     cost_high=price_high,
                     indoor=None,
                     source_name="NYC Event Calendar",
-                    source_url=raw.get("url") or raw.get("link") or raw.get("permalink"),
+                    source_url=listing_url,
                     confidence=0.5 if approximate_area else 0.72,
                     start_at=start_at,
                     end_at=end_at,
@@ -424,7 +429,7 @@ class ProviderHub:
                         registration='Registration required; check the organizer.' if raw.get('registrationRequired') is True else None,
                         neighborhood=approximate_area or _event_venue(raw) or _event_address(raw) or '',
                         borough=', '.join({'Mn':'Manhattan','Bk':'Brooklyn','Qn':'Queens','Bx':'The Bronx','SI':'Staten Island'}.get(b, b) for b in boroughs if isinstance(b, str)),
-                        source_urls=tuple(filter(None, [raw.get('url') or raw.get('link') or raw.get('permalink')]))),
+                        source_urls=(listing_url,) if listing_url else ()),
                 )
             )
         warnings: list[str] = list(calendar_warnings)
@@ -471,6 +476,22 @@ class ProviderHub:
         if not matches:
             return None
         return Coordinates(float(matches[0]["latitude"]), float(matches[0]["longitude"]))
+
+
+def _same_origin(url: Any, base: str) -> str:
+    target, expected = urllib.parse.urlsplit(str(url)), urllib.parse.urlsplit(base)
+    if (target.scheme.lower(), target.netloc.lower()) != (expected.scheme.lower(), expected.netloc.lower()):
+        raise ValueError("Provider returned a URL on an unexpected host")
+    return str(url)
+
+
+def _http_url(value: Any) -> str | None:
+    """Keep only absolute http(s) links: listing text must never become a script URL."""
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    parsed = urllib.parse.urlsplit(candidate)
+    return candidate if parsed.scheme.lower() in {"http", "https"} and parsed.netloc else None
 
 
 def _inside_nyc(lat: float, lon: float) -> bool:

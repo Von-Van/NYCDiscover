@@ -6,6 +6,7 @@ import type { CandidateData, Coordinates, TodayEventsResponse } from "@/lib/api-
 import { nycLongDate, nycTime } from "@/lib/nyc-time";
 import { useNYCDate } from "@/lib/use-nyc-date";
 import { useRefreshTick } from "@/lib/use-refresh-tick";
+import { safeExternalUrl } from "@/lib/safe-url";
 
 function admission(event: CandidateData) {
   if (event.details?.price_status === "free" && event.cost_high === 0) return "Free admission";
@@ -51,7 +52,7 @@ export function TodayEvents({ coordinates }: { coordinates: Coordinates }) {
               <p>{event.details?.description || "See the organizer’s listing for event details."}</p>
               <p className="event-admission">{admission(event)}{event.details?.registration ? ` · ${event.details.registration}` : ""}</p>
               <p className="event-recurrence">{event.recurrence === "one_off" ? "One-off event confirmed by the listing" : "Repeat schedule not provided"}{status === "started" && event.schedule_kind !== "drop_in" ? " · Late entry is not confirmed" : ""}</p>
-              {event.source_url && /^https?:\/\//i.test(event.source_url) && <a href={event.source_url} target="_blank" rel="noreferrer">Read the event listing ↗</a>}
+              {safeExternalUrl(event.source_url) && <a href={safeExternalUrl(event.source_url) ?? undefined} target="_blank" rel="noreferrer">Read the event listing ↗</a>}
             </div>
           </li>)}
         </ol>}

@@ -39,6 +39,13 @@ class Settings:
     vercel_automation_bypass_secret: str = os.getenv(
         "VERCEL_AUTOMATION_BYPASS_SECRET", ""
     )
+    # Vercel's edge overwrites x-vercel-forwarded-for, so it is trustworthy only on
+    # Vercel. Anywhere else a client can send it and pick its own rate-limit bucket.
+    trust_vercel_ip_header: bool = _bool("TRUST_VERCEL_IP_HEADER", bool(os.getenv("VERCEL")))
+    # Interactive API docs are a development aid; live deployments hide them.
+    api_docs_enabled: bool = _bool("API_DOCS_ENABLED", _bool("FIXTURE_MODE", True))
+    # Matches Vercel's 4.5 MB function body cap so self-hosted behaviour is the same.
+    max_request_bytes: int = int(os.getenv("MAX_REQUEST_BYTES", str(4 * 1024 * 1024)))
 
     def validate_live(self) -> None:
         if self.fixture_mode:

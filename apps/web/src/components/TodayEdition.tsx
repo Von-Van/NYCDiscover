@@ -8,6 +8,7 @@ import { getDiscoverySession, saveDiscoverySession } from "@/lib/discovery-sessi
 import { nycTime } from "@/lib/nyc-time";
 import { fieldguideEvent, priceLabel } from "@/lib/fieldguide";
 import { useRefreshTick } from "@/lib/use-refresh-tick";
+import { safeExternalUrl } from "@/lib/safe-url";
 
 export function TodayEdition({ form, onChoose, disabled }: { form: DiscoveryForm; onChoose: (id: string) => void; disabled: boolean }) {
   const [result, setResult] = useState<DiscoveryResponse | null>(null);
@@ -55,7 +56,7 @@ export function TodayEdition({ form, onChoose, disabled }: { form: DiscoveryForm
               {step.why_today && <p className="today-reason">{step.why_today.text}</p>}
               <p className="discovery-facts">{step.schedule_kind === "drop_in" ? "Drop-in visit · " : step.schedule_kind === "fixed_start" ? "Starts " : "Suggested visit · "}{nycTime(step.start_at)}–{nycTime(step.end_at)}<br />{priceLabel(step)}</p>
               {step.details?.registration && <p className="registration-note">{step.details.registration}</p>}
-              <div className="discovery-card-bottom"><button type="button" disabled={disabled || resultKey !== briefKey} onClick={() => { fieldguideEvent("discovery_selected"); onChoose(step.candidate_id); }}>Build a plan around this <span aria-hidden="true">↗</span></button>{step.source_url && <a href={step.source_url} target="_blank" rel="noreferrer">Check the listing</a>}</div>
+              <div className="discovery-card-bottom"><button type="button" disabled={disabled || resultKey !== briefKey} onClick={() => { fieldguideEvent("discovery_selected"); onChoose(step.candidate_id); }}>Build a plan around this <span aria-hidden="true">↗</span></button>{safeExternalUrl(step.source_url) && <a href={safeExternalUrl(step.source_url) ?? undefined} target="_blank" rel="noreferrer">Check the listing</a>}</div>
             </article>
           ))}
         </div>

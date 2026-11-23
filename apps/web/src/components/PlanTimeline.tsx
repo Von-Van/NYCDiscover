@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { GenerationResponse, ItineraryPlan, TimelineStep } from "@/lib/api-types";
 import { confidenceLabel, durationLabel, priceLabel } from "@/lib/fieldguide";
 import { nycTime } from "@/lib/nyc-time";
+import { safeExternalUrl } from "@/lib/safe-url";
 
 // Hovering a stop previews it on the map; clicking selects it until another stop is chosen.
 export function useStepFocus() {
@@ -156,7 +157,7 @@ export function TimelineStop({ step, index, focus, actions }: TimelineStopProps)
             <p>{confidenceLabel(step.confidence)}</p>
             {step.details?.reviewed_at && <p>Field notes reviewed {step.details.reviewed_at}.</p>}
             {step.estimate_notes.map((note) => <p key={note}>{note}</p>)}
-            {step.source_url && <a href={step.source_url} target="_blank" rel="noreferrer">Open source ↗</a>}
+            {safeExternalUrl(step.source_url) && <a href={safeExternalUrl(step.source_url) ?? undefined} target="_blank" rel="noreferrer">Open source ↗</a>}
           </details>
         </div>
       </div>
